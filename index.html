@@ -271,7 +271,6 @@
         <div id="salaryLockError" class="salary-lock-error" role="alert"></div>
         <button id="salaryUnlockBtn" class="primary" type="submit">設定密碼並開啟</button>
       </form>
-      <button id="salaryResetPin" class="secondary mode-hidden" type="button" style="margin-top:10px">清除本機薪資密碼</button>
     </div>
     <div id="salaryProtectedContent" class="salary-protected mode-hidden">
     <div class="card">
@@ -803,7 +802,6 @@ function showSalaryLock(){
  $('salaryLockHint').textContent=existing?'請輸入薪資密碼才能查看薪資資料。':'請設定只有主管知道的薪資密碼，之後每次開啟薪資頁面都要輸入。';
  $('salaryPinConfirmWrap').classList.toggle('mode-hidden',existing);
  $('salaryUnlockBtn').textContent=existing?'解鎖薪資頁面':'設定密碼並開啟';
- $('salaryResetPin').classList.toggle('mode-hidden',!existing);
  $('salaryPin').value='';$('salaryPinConfirm').value='';$('salaryLockError').textContent='';
  setTimeout(()=>$('salaryPin').focus(),0);
 }
@@ -1554,7 +1552,6 @@ $('salaryEmployee').onchange=loadSalaryEntry;
 $('salaryMonth').onchange=loadSalaryEntry;
 $('calculateSalary').onclick=calculateSalary;
 $('salaryLockForm').onsubmit=unlockSalary;
-$('salaryResetPin').onclick=()=>{if(!confirm('確定清除本機薪資密碼？清除後需要重新設定。'))return;localStorage.removeItem(salaryPinKey);showSalaryLock();};
 $('clearSalaryRecords').onclick=()=>{if(!confirm('確定清除本機所有薪資試算？'))return;localStorage.removeItem('manpowerV1Salary');renderSalaryTable();$('salaryResult').classList.add('mode-hidden');showToast('薪資試算已清除');};
 $('queryDate').value=todayISO();
 applyLanguage();
