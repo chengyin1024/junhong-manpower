@@ -125,6 +125,7 @@
     @keyframes pulse{50%{opacity:.35}}
 
     .employee-section.category-office{border-color:#d1d5db}.employee-section.category-office .employee-section-title{color:#4b5563;border-color:#6b7280}.area-badge.category-office{background:#6b7280}
+    .salary-auto-note{grid-column:1 / -1;margin:0}.salary-auto-field{background:#f8fafc;color:#475569}.salary-auto-field:read-only{cursor:default}
   </style>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -911,6 +912,78 @@ function calculateSalary(){
  $('salaryResult').classList.remove('mode-hidden');renderSalaryTable();
 }
 
+// 薪資頁：月薪由主管設定，其餘出勤、請假與加班資料自動帶入。
+function salaryBaseStore(){
+ try{return JSON.parse(localStorage.getItem('manpowerV1SalaryBase')||'{}')||{}}catch{return {}}
+}
+function salaryAutoWorkDays(month){
+ return salaryMonthDates(month).filter(date=>{const day=new Date(`${date}T00:00:00`).getDay();return day>=1&&day<=5}).length;
+}
+function salaryAutoSaturdayHoursFromRows(rows,employee){
+ let three=0,five=0;
+ (rows||[]).forEach(row=>{
+  if(row?.status&&row.status!=='completed')return;
+  if(row?.deleted_at)return;
+  const people=Array.isArray(row?.people)?row.people:[];
+  if(!people.includes(employee))return;
+  const finishTimes=row?.finish_times&&typeof row.finish_times==='object'&&!Array.isArray(row.finish_times)?row.finish_times:{};
+  const finish=finishTimes[employee]||row?.finish_time||'17:00';
+  if(finish==='15:00')three+=3;
+  else if(finish==='17:00')five+=5;
+ });
+ return {three,five,hours:three+five};
+}
+async function salaryAutoSaturdayHours(employee,month){
+ const cacheKey='manpowerV1SaturdaySalaryHours';
+ try{
+  if(typeof cloudClient!=='undefined'&&cloudClient){
+   const [year,monthNumber]=String(month||'').split('-').map(Number);
+   const next=monthNumber===12?`${year+1}-01-01`:`${year}-${String(monthNumber+1).padStart(2,'0')}-01`;
+   const result=await cloudClient.from('manpower_saturday_overtime_records').select('work_date,people,status,finish_time,finish_times,deleted_at').gte('work_date',`${month}-01`).lt('work_date',next).eq('status','completed').is('deleted_at',null);
+   if(!result.error){
+    const value=salaryAutoSaturdayHoursFromRows(result.data||[],employee);
+    const cache=JSON.parse(localStorage.getItem(cacheKey)||'{}');cache[`${month}|${employee}`]=value;localStorage.setItem(cacheKey,JSON.stringify(cache));return value;
+   }
+  }
+ }catch{}
+ try{return JSON.parse(localStorage.getItem(cacheKey)||'{}')[`${month}|${employee}`]||{three:0,five:0,hours:0}}catch{return {three:0,five:0,hours:0}}
+}
+function salaryConfigureAutoFields(){
+ const labels={salaryBase:'月薪（設定一次，之後自動沿用）',salaryWorkDays:'本月應上班天數（系統自動）',salaryPresentDays:'實際出勤天數（依請假紀錄自動）',salaryNightHours:'晚上加班時數（依加班紀錄自動）',salarySaturday3Hours:'星期六 3 點下班時數（自動）',salarySaturday5Hours:'星期六 5 點下班時數（自動）'};
+ Object.entries(labels).forEach(([id,text])=>{const label=document.querySelector(`label[for="${id}"]`);if(label)label.textContent=text});
+ ['salaryWorkDays','salaryPresentDays','salaryNightHours','salarySaturday3Hours','salarySaturday5Hours'].forEach(id=>{const field=$(id);if(field){field.readOnly=true;field.classList.add('salary-auto-field')}});
+ ['salaryNightRate','salarySaturdayRate','salaryAllowance','salaryDeduction'].forEach(id=>$(id)?.parentElement?.classList.add('mode-hidden'));
+ const grid=document.querySelector('.salary-grid');
+ if(grid&&!$('salaryAutoNote')){const note=document.createElement('div');note.id='salaryAutoNote';note.className='notice salary-auto-note';note.textContent='只要設定員工月薪；平日應上班天數、請假扣除、晚上加班與星期六上班時數會依系統紀錄自動計算。';grid.prepend(note)}
+}
+async function loadSalaryEntry(){
+ salaryConfigureAutoFields();
+ const key=salaryKey(),entry=salaryStore()[key]||{},employee=$('salaryEmployee')?.value||'',month=$('salaryMonth')?.value||todayISO().slice(0,7),baseSettings=salaryBaseStore();
+ $('salaryBase').value=entry.base??baseSettings[employee]??$('salaryBase').defaultValue;
+ const workDays=salaryAutoWorkDays(month);$('salaryWorkDays').value=workDays;
+ $('salaryPresentDays').value=salaryAutoPresentDays(employee,month,workDays);
+ $('salaryNightHours').value=salaryAutoNightHours(employee,month);
+ const saturday=await salaryAutoSaturdayHours(employee,month);$('salarySaturday3Hours').value=saturday.three;$('salarySaturday5Hours').value=saturday.five;
+ updateSalaryAttendance();renderSalaryTable();
+}
+function updateSalaryAttendance(){
+ const employee=$('salaryEmployee')?.value||'',month=$('salaryMonth')?.value||todayISO().slice(0,7),workDays=salaryAutoWorkDays(month);
+ if($('salaryWorkDays'))$('salaryWorkDays').value=workDays;
+ if($('salaryPresentDays'))$('salaryPresentDays').value=salaryAutoPresentDays(employee,month,workDays);
+ if($('salaryPayDate'))$('salaryPayDate').textContent=`本月工作資料：${month}｜預計發薪日：${salaryPayDateForMonth(month)}（每月5日，遇週末提前）`;
+}
+async function calculateSalary(){
+ const employee=$('salaryEmployee').value;if(!employee){alert('請先選擇員工');return;}
+ const month=$('salaryMonth').value||todayISO().slice(0,7),base=Math.max(0,Number($('salaryBase').value)||0),workDays=salaryAutoWorkDays(month),presentDays=salaryAutoPresentDays(employee,month,workDays),nightHours=salaryAutoNightHours(employee,month),saturday=await salaryAutoSaturdayHours(employee,month),saturday3Hours=saturday.three,saturday5Hours=saturday.five,nightRate=1.34,saturdayRate=1.34,allowance=0,deduction=0;
+ $('salaryWorkDays').value=workDays;$('salaryPresentDays').value=presentDays;$('salaryNightHours').value=nightHours;$('salarySaturday3Hours').value=saturday3Hours;$('salarySaturday5Hours').value=saturday5Hours;
+ const baseSettings=salaryBaseStore();baseSettings[employee]=base;localStorage.setItem('manpowerV1SalaryBase',JSON.stringify(baseSettings));
+ const daily=base/workDays,hourly=base/240,regular=daily*presentDays,nightPay=hourly*nightHours*nightRate,saturdayPay=hourly*(saturday3Hours+saturday5Hours)*saturdayRate,gross=regular+nightPay+saturdayPay,net=Math.max(0,gross-deduction);
+ const entry={base,workDays,presentDays,nightHours,saturday3Hours,saturday5Hours,nightRate,saturdayRate,allowance,deduction,regular,nightPay,saturdayPay,gross,net};
+ const store=salaryStore();store[salaryKey()]=entry;localStorage.setItem('manpowerV1Salary',JSON.stringify(store));
+ $('salaryResult').innerHTML=`<div class="hint">${esc(employee)}｜${esc(month)}</div><div class="salary-total">${money(net)} 元</div><div class="salary-result-row"><span>按出勤比例薪資</span><b>${money(regular)} 元</b></div><div class="salary-result-row"><span>晚上加班</span><b>${money(nightPay)} 元</b></div><div class="salary-result-row"><span>星期六加班</span><b>${money(saturdayPay)} 元</b></div>`;
+ $('salaryResult').classList.remove('mode-hidden');renderSalaryTable();
+}
+
 function updateResultText(){
  if(!lastResult)return;
  if(Number.isFinite(lastResult.missingMorning)&&Number.isFinite(lastResult.missingAfternoon)){
@@ -1607,6 +1680,7 @@ $('saveEmployees').onclick=()=>saveEmployeeDirectory();
 $('salaryMonth').value=todayISO().slice(0,7);
 $('salaryEmployee').onchange=loadSalaryEntry;
 $('salaryMonth').onchange=loadSalaryEntry;
+$('salaryBase').onchange=()=>{const employee=$('salaryEmployee')?.value;if(!employee)return;const settings=salaryBaseStore();settings[employee]=Math.max(0,Number($('salaryBase').value)||0);localStorage.setItem('manpowerV1SalaryBase',JSON.stringify(settings));showToast('月薪設定已儲存')};
 $('salaryWorkDays').oninput=updateSalaryAttendance;
 $('calculateSalary').onclick=calculateSalary;
 $('salaryLockForm').onsubmit=unlockSalary;
