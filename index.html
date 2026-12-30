@@ -259,10 +259,10 @@
 
   <section id="salary" class="panel">
     <div id="salaryLockCard" class="card salary-lock-card mode-hidden">
-      <h2 id="salaryLockTitle">薪資頁面已鎖定</h2>
-      <div id="salaryLockHint" class="notice">請輸入薪資密碼才能查看薪資資料。</div>
+      <h2 id="salaryLockTitle">Q7X-4M9K 已鎖定</h2>
+      <div id="salaryLockHint" class="notice">請輸入存取碼才能繼續。</div>
       <form id="salaryLockForm">
-        <label for="salaryPin">薪資密碼</label>
+        <label for="salaryPin">存取碼</label>
         <input id="salaryPin" type="password" autocomplete="new-password" required>
         <div id="salaryPinConfirmWrap">
           <label for="salaryPinConfirm">再次輸入密碼</label>
@@ -274,7 +274,7 @@
     </div>
     <div id="salaryProtectedContent" class="salary-protected mode-hidden">
     <div class="card">
-      <h2>薪資計算（試用版）</h2>
+      <h2>Q7X-4M9K</h2>
       <div class="notice">先輸入這個月的資料，系統會幫你試算每位員工的應付薪資。薪資資料目前只保存在這台裝置。</div>
       <div class="salary-grid">
         <div><label for="salaryMonth">薪資月份</label><input id="salaryMonth" type="month"></div>
@@ -798,10 +798,10 @@ function showSalaryLock(){
  $('salaryProtectedContent').classList.add('mode-hidden');
  $('salaryLockCard').classList.remove('mode-hidden');
  const existing=hasSalaryPin();
- $('salaryLockTitle').textContent=existing?'薪資頁面已鎖定':'第一次使用：設定薪資密碼';
- $('salaryLockHint').textContent=existing?'請輸入薪資密碼才能查看薪資資料。':'請設定只有主管知道的薪資密碼，之後每次開啟薪資頁面都要輸入。';
+ $('salaryLockTitle').textContent=existing?'Q7X-4M9K 已鎖定':'第一次使用：設定 Q7X-4M9K 存取碼';
+ $('salaryLockHint').textContent=existing?'請輸入存取碼才能繼續。':'請設定只有主管知道的存取碼，之後每次開啟此代號都要輸入。';
  $('salaryPinConfirmWrap').classList.toggle('mode-hidden',existing);
- $('salaryUnlockBtn').textContent=existing?'解鎖薪資頁面':'設定密碼並開啟';
+ $('salaryUnlockBtn').textContent=existing?'解鎖 Q7X-4M9K':'設定存取碼並開啟';
  $('salaryPin').value='';$('salaryPinConfirm').value='';$('salaryLockError').textContent='';
  setTimeout(()=>$('salaryPin').focus(),0);
 }
@@ -815,7 +815,7 @@ async function unlockSalary(event){
   if(pin!==$('salaryPinConfirm').value){$('salaryLockError').textContent='兩次輸入的密碼不一致。';return;}
   localStorage.setItem(salaryPinKey,await hashSalaryPin(pin));
  }else if(await hashSalaryPin(pin)!==localStorage.getItem(salaryPinKey)){
-  $('salaryLockError').textContent='薪資密碼錯誤，請再試一次。';$('salaryPin').select();return;
+  $('salaryLockError').textContent='存取碼錯誤，請再試一次。';$('salaryPin').select();return;
  }
  salaryUnlocked=true;$('salaryLockCard').classList.add('mode-hidden');$('salaryProtectedContent').classList.remove('mode-hidden');renderSalaryEmployees();
 }
