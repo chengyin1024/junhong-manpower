@@ -275,14 +275,14 @@
     <div id="salaryProtectedContent" class="salary-protected mode-hidden">
     <div class="card">
       <h2>Q7X-4M9K</h2>
-      <div class="notice">先輸入這個月的資料，系統會幫你試算每位員工的應付薪資。薪資資料目前只保存在這台裝置。</div>
+      <div class="notice">先輸入這個月的資料，系統會幫你試算每位員工的應付薪資。晚上加班會依加班紀錄自動計算：17:00 正常下班，做到 17:30 就算 0.5 小時。</div>
       <div class="salary-grid">
         <div><label for="salaryMonth">薪資月份</label><input id="salaryMonth" type="month"></div>
         <div><label for="salaryEmployee">員工</label><select id="salaryEmployee"></select></div>
         <div><label for="salaryBase">月薪</label><input id="salaryBase" type="number" min="0" value="0" inputmode="decimal"></div>
         <div><label for="salaryWorkDays">本月應上班天數</label><input id="salaryWorkDays" type="number" min="1" value="26" inputmode="numeric"></div>
         <div><label for="salaryPresentDays">實際出勤天數</label><input id="salaryPresentDays" type="number" min="0" value="0" inputmode="numeric"></div>
-        <div><label for="salaryNightHours">晚上加班時數</label><input id="salaryNightHours" type="number" min="0" step="0.5" value="0" inputmode="decimal"></div>
+        <div><label for="salaryNightHours">晚上加班時數（自動）</label><input id="salaryNightHours" type="number" min="0" step="0.5" value="0" inputmode="decimal" readonly></div>
         <div><label for="salarySaturday3Hours">星期六 3 點下班時數</label><input id="salarySaturday3Hours" type="number" min="0" step="0.5" value="0" inputmode="decimal"></div>
         <div><label for="salarySaturday5Hours">星期六 5 點下班時數</label><input id="salarySaturday5Hours" type="number" min="0" step="0.5" value="0" inputmode="decimal"></div>
         <div><label for="salaryNightRate">晚上加班倍率</label><input id="salaryNightRate" type="number" min="0" step="0.01" value="1.34" inputmode="decimal"></div>
@@ -819,6 +819,21 @@ async function unlockSalary(event){
  }
  salaryUnlocked=true;$('salaryLockCard').classList.add('mode-hidden');$('salaryProtectedContent').classList.remove('mode-hidden');renderSalaryEmployees();
 }
+function overtimeLogStore(){
+ try{return JSON.parse(localStorage.getItem('manpowerV1OvertimeLogs')||'[]')||[]}catch{return []}
+}
+function saveOvertimeLog(date,mode,people,product){
+ const logs=overtimeLogStore().filter(item=>!(item.date===date&&item.mode===mode));
+ logs.push({date,mode,people:[...people],product,updatedAt:new Date().toISOString()});
+ localStorage.setItem('manpowerV1OvertimeLogs',JSON.stringify(logs));
+}
+function salaryAutoNightHours(employee,month){
+ const days=new Set();
+ overtimeLogStore().forEach(item=>{
+  if(typeof item.date==='string'&&item.date.startsWith(`${month}-`)&&Array.isArray(item.people)&&item.people.includes(employee))days.add(item.date);
+ });
+ return days.size*0.5;
+}
 function salaryStore(){
  try{return JSON.parse(localStorage.getItem('manpowerV1Salary')||'{}')||{}}catch{return {}}
 }
@@ -836,6 +851,8 @@ function loadSalaryEntry(){
  ['Base','WorkDays','PresentDays','NightHours','Saturday3Hours','Saturday5Hours','NightRate','SaturdayRate','Allowance','Deduction'].forEach(name=>{
   const el=$(`salary${name}`);if(el)el.value=entry[name[0].toLowerCase()+name.slice(1)]??el.defaultValue;
  });
+ const employee=$('salaryEmployee')?.value||'',month=$('salaryMonth')?.value||todayISO().slice(0,7);
+ $('salaryNightHours').value=salaryAutoNightHours(employee,month);
  renderSalaryTable();
 }
 function renderSalaryTable(){
@@ -846,7 +863,8 @@ function renderSalaryTable(){
 }
 function calculateSalary(){
  const employee=$('salaryEmployee').value;if(!employee){alert('請先選擇員工');return;}
- const base=Number($('salaryBase').value)||0,workDays=Math.max(1,Number($('salaryWorkDays').value)||26),presentDays=Math.max(0,Number($('salaryPresentDays').value)||0),nightHours=Math.max(0,Number($('salaryNightHours').value)||0),saturday3Hours=Math.max(0,Number($('salarySaturday3Hours').value)||0),saturday5Hours=Math.max(0,Number($('salarySaturday5Hours').value)||0),nightRate=Math.max(0,Number($('salaryNightRate').value)||0),saturdayRate=Math.max(0,Number($('salarySaturdayRate').value)||0),allowance=Math.max(0,Number($('salaryAllowance').value)||0),deduction=Math.max(0,Number($('salaryDeduction').value)||0);
+ const month=$('salaryMonth').value||todayISO().slice(0,7),nightHours=salaryAutoNightHours(employee,month);$('salaryNightHours').value=nightHours;
+ const base=Number($('salaryBase').value)||0,workDays=Math.max(1,Number($('salaryWorkDays').value)||26),presentDays=Math.max(0,Number($('salaryPresentDays').value)||0),saturday3Hours=Math.max(0,Number($('salarySaturday3Hours').value)||0),saturday5Hours=Math.max(0,Number($('salarySaturday5Hours').value)||0),nightRate=Math.max(0,Number($('salaryNightRate').value)||0),saturdayRate=Math.max(0,Number($('salarySaturdayRate').value)||0),allowance=Math.max(0,Number($('salaryAllowance').value)||0),deduction=Math.max(0,Number($('salaryDeduction').value)||0);
  const daily=base/workDays,hourly=base/240,regular=daily*presentDays,nightPay=hourly*nightHours*nightRate,saturdayPay=hourly*(saturday3Hours+saturday5Hours)*saturdayRate,gross=regular+nightPay+saturdayPay+allowance,net=Math.max(0,gross-deduction);
  const entry={base,workDays,presentDays,nightHours,saturday3Hours,saturday5Hours,nightRate,saturdayRate,allowance,deduction,regular,nightPay,saturdayPay,gross,net};
  const store=salaryStore();store[salaryKey()]=entry;localStorage.setItem('manpowerV1Salary',JSON.stringify(store));
@@ -1095,6 +1113,8 @@ function calcOvertime(){
  const availableFor=group=>staff.filter(name=>employeeCategory(name)===group&&!automatic.has(name)&&(all?!selected.has(name):selected.has(name))).length;
  const one=availableFor('1F'),two=availableFor('2F'),paint=availableFor('烤漆'),assembly=one+two,total=assembly+paint;
  const need=Number(p.base)||0,countedPeople=all?assembly:total,missing=Math.max(0,need-countedPeople);
+ const overtimePeople=staff.filter(name=>!automatic.has(name)&&(all?!selected.has(name):selected.has(name)));
+ saveOvertimeLog(selectedDate(),calcMode,overtimePeople,p.name);
  $('overtimeNeed').textContent=need;$('overtimeOne').textContent=one;$('overtimeTwo').textContent=two;$('overtimePaint').textContent=paint;$('overtimeAuto').textContent=automatic.size;$('overtimeManual').textContent=[...selected].filter(name=>!automatic.has(name)).length;
  $('overtimeNeedLabel').textContent=all?'所需組裝人數':'產品所需人數（含烤漆）';
  $('overtimeResultTitle').textContent=all?'晚上還需要學生':'組裝加班還需要人';
