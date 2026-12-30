@@ -10,6 +10,7 @@
     *{box-sizing:border-box}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC",sans-serif;background:var(--bg);color:var(--text)}
     .app{max-width:760px;margin:auto;padding:14px 14px 90px}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:10px}.top h1{font-size:22px;margin:0}.top-actions{display:flex;align-items:center;gap:7px}.lang-btn{border:1px solid #d1d5db;background:#fff;border-radius:999px;padding:6px 10px;font-size:12px;font-weight:800}.tag{font-size:12px;background:#e5e7eb;padding:5px 9px;border-radius:999px}
     .tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}.tab{border:1px solid var(--line);background:#fff;border-radius:12px;padding:11px 6px;font-weight:700}.tab.active{background:var(--accent);color:#fff}.tab-link{display:block;color:var(--text);text-align:center;text-decoration:none}.calc-mode{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}.calc-mode button{border:1px solid #d1d5db;background:#fff;border-radius:12px;padding:12px 6px;font-weight:800;cursor:pointer}.calc-mode button.active{background:var(--accent);color:#fff;border-color:var(--accent)}.mode-hidden{display:none!important}.selected-summary{margin-top:14px;border:1px solid #bfdbfe;background:#eff6ff;border-radius:13px;padding:12px}.selected-summary h3{margin:0 0 5px;font-size:16px}.selected-summary-meta{font-size:13px;color:#1e3a8a;margin-bottom:8px}.selected-summary-row{padding:7px 0;border-top:1px solid #bfdbfe;font-size:14px;line-height:1.55}.selected-summary-row strong{margin-right:6px}.salary-total{font-size:34px;font-weight:900;text-align:center;color:#166534;margin:8px 0}.salary-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.salary-grid .full{grid-column:1 / -1}.salary-result{background:#f0fdf4;border:1px solid #bbf7d0;border-radius:14px;padding:14px;margin-top:14px}.salary-result-row{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #dcfce7}.salary-result-row:last-child{border-bottom:0}.salary-table{width:100%;border-collapse:collapse;font-size:14px}.salary-table th,.salary-table td{padding:9px 6px;border-bottom:1px solid var(--line);text-align:left}.salary-table th{color:var(--muted);font-size:12px}.salary-table td:last-child,.salary-table th:last-child{text-align:right}
+    .salary-lock-card{border:1px solid #bfdbfe;background:#f8fbff}.salary-lock-card .notice{margin-bottom:4px}.salary-lock-error{min-height:20px;margin-top:8px;color:#b91c1c;font-weight:700;font-size:14px}.salary-protected{display:block}
     .embedded-tool{display:block;width:100%;min-height:900px;border:0;border-radius:16px;background:var(--bg)}
     .panel{display:none}.panel.active{display:block}.card{background:var(--card);border-radius:16px;padding:16px;margin-bottom:12px;box-shadow:0 1px 4px rgba(0,0,0,.05)}
     h2{font-size:17px;margin:0 0 14px}label{display:block;font-weight:700;margin:12px 0 7px}.hint{font-size:13px;color:var(--muted)}
@@ -257,6 +258,22 @@
   </section>
 
   <section id="salary" class="panel">
+    <div id="salaryLockCard" class="card salary-lock-card mode-hidden">
+      <h2 id="salaryLockTitle">薪資頁面已鎖定</h2>
+      <div id="salaryLockHint" class="notice">請輸入薪資密碼才能查看薪資資料。</div>
+      <form id="salaryLockForm">
+        <label for="salaryPin">薪資密碼</label>
+        <input id="salaryPin" type="password" autocomplete="new-password" required>
+        <div id="salaryPinConfirmWrap">
+          <label for="salaryPinConfirm">再次輸入密碼</label>
+          <input id="salaryPinConfirm" type="password" autocomplete="new-password">
+        </div>
+        <div id="salaryLockError" class="salary-lock-error" role="alert"></div>
+        <button id="salaryUnlockBtn" class="primary" type="submit">設定密碼並開啟</button>
+      </form>
+      <button id="salaryResetPin" class="secondary mode-hidden" type="button" style="margin-top:10px">清除本機薪資密碼</button>
+    </div>
+    <div id="salaryProtectedContent" class="salary-protected mode-hidden">
     <div class="card">
       <h2>薪資計算（試用版）</h2>
       <div class="notice">先輸入這個月的資料，系統會幫你試算每位員工的應付薪資。薪資資料目前只保存在這台裝置。</div>
@@ -282,6 +299,7 @@
       <div class="hint">每位員工按上方計算後會加入總表，可重新選取員工修改。</div>
       <div id="salaryTable" style="margin-top:10px"></div>
       <button id="clearSalaryRecords" class="secondary" type="button" style="margin-top:12px">清除本機薪資試算</button>
+    </div>
     </div>
   </section>
 
@@ -769,6 +787,40 @@ function renderRecords(){
  wrap.innerHTML=`<table><thead><tr><th>${tr('date')}</th><th>${tr('product')}</th><th>${tr('need')}</th><th>${tr('present')}</th><th>${tr('missingStudent')}</th></tr></thead><tbody>${records.map(r=>`<tr><td>${r.date}</td><td>${esc(r.product)}</td><td>${r.need}</td><td>${r.totalPresent}</td><td>${r.missing}</td></tr>`).join('')}</tbody></table>`;
 }
 
+let salaryUnlocked=false;
+const salaryPinKey='manpowerV1SalaryPinHash';
+async function hashSalaryPin(value){
+ const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value));
+ return [...new Uint8Array(bytes)].map(x=>x.toString(16).padStart(2,'0')).join('');
+}
+function hasSalaryPin(){return Boolean(localStorage.getItem(salaryPinKey));}
+function showSalaryLock(){
+ salaryUnlocked=false;
+ $('salaryProtectedContent').classList.add('mode-hidden');
+ $('salaryLockCard').classList.remove('mode-hidden');
+ const existing=hasSalaryPin();
+ $('salaryLockTitle').textContent=existing?'薪資頁面已鎖定':'第一次使用：設定薪資密碼';
+ $('salaryLockHint').textContent=existing?'請輸入薪資密碼才能查看薪資資料。':'請設定只有主管知道的薪資密碼，之後每次開啟薪資頁面都要輸入。';
+ $('salaryPinConfirmWrap').classList.toggle('mode-hidden',existing);
+ $('salaryUnlockBtn').textContent=existing?'解鎖薪資頁面':'設定密碼並開啟';
+ $('salaryResetPin').classList.toggle('mode-hidden',!existing);
+ $('salaryPin').value='';$('salaryPinConfirm').value='';$('salaryLockError').textContent='';
+ setTimeout(()=>$('salaryPin').focus(),0);
+}
+function openSalaryTab(){if(salaryUnlocked){renderSalaryEmployees();}else showSalaryLock();}
+async function unlockSalary(event){
+ event.preventDefault();
+ const pin=$('salaryPin').value;
+ if(pin.length<4){$('salaryLockError').textContent='密碼至少需要 4 個字元。';return;}
+ const existing=hasSalaryPin();
+ if(!existing){
+  if(pin!==$('salaryPinConfirm').value){$('salaryLockError').textContent='兩次輸入的密碼不一致。';return;}
+  localStorage.setItem(salaryPinKey,await hashSalaryPin(pin));
+ }else if(await hashSalaryPin(pin)!==localStorage.getItem(salaryPinKey)){
+  $('salaryLockError').textContent='薪資密碼錯誤，請再試一次。';$('salaryPin').select();return;
+ }
+ salaryUnlocked=true;$('salaryLockCard').classList.add('mode-hidden');$('salaryProtectedContent').classList.remove('mode-hidden');renderSalaryEmployees();
+}
 function salaryStore(){
  try{return JSON.parse(localStorage.getItem('manpowerV1Salary')||'{}')||{}}catch{return {}}
 }
@@ -1438,7 +1490,7 @@ function initCloudUI(){
  connectCloud(true);
 }
 
-document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tab,.panel').forEach(x=>x.classList.remove('active'));b.classList.add('active');$(b.dataset.tab).classList.add('active');if(b.dataset.tab==='settings')renderSettings();if(b.dataset.tab==='records')renderRecords();if(b.dataset.tab==='salary')renderSalaryEmployees()});
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tab,.panel').forEach(x=>x.classList.remove('active'));b.classList.add('active');$(b.dataset.tab).classList.add('active');if(b.dataset.tab==='settings')renderSettings();if(b.dataset.tab==='records')renderRecords();if(b.dataset.tab==='salary')openSalaryTab()});
 window.addEventListener('message',event=>{
  if(event.origin!==location.origin||event.data?.source!=='junhong-manpower-embed')return;
  const frame=event.data.page==='saturday'?$('saturdayOvertimeFrame'):null;
@@ -1501,6 +1553,8 @@ $('salaryMonth').value=todayISO().slice(0,7);
 $('salaryEmployee').onchange=loadSalaryEntry;
 $('salaryMonth').onchange=loadSalaryEntry;
 $('calculateSalary').onclick=calculateSalary;
+$('salaryLockForm').onsubmit=unlockSalary;
+$('salaryResetPin').onclick=()=>{if(!confirm('確定清除本機薪資密碼？清除後需要重新設定。'))return;localStorage.removeItem(salaryPinKey);showSalaryLock();};
 $('clearSalaryRecords').onclick=()=>{if(!confirm('確定清除本機所有薪資試算？'))return;localStorage.removeItem('manpowerV1Salary');renderSalaryTable();$('salaryResult').classList.add('mode-hidden');showToast('薪資試算已清除');};
 $('queryDate').value=todayISO();
 applyLanguage();
