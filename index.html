@@ -125,7 +125,7 @@
     @keyframes pulse{50%{opacity:.35}}
 
     .employee-section.category-office{border-color:#d1d5db}.employee-section.category-office .employee-section-title{color:#4b5563;border-color:#6b7280}.area-badge.category-office{background:#6b7280}
-    .salary-auto-note{grid-column:1 / -1;margin:0}.salary-auto-field{background:#f8fafc;color:#475569}.salary-auto-field:read-only{cursor:default}
+    .salary-auto-note{grid-column:1 / -1;margin:0}.salary-auto-field{background:#f8fafc;color:#475569}.salary-auto-field:read-only{cursor:default}.salary-actions{display:flex;justify-content:flex-end;gap:6px;white-space:nowrap}.salary-actions button{padding:6px 9px;font-size:12px}
   </style>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -984,6 +984,28 @@ async function calculateSalary(){
  $('salaryResult').classList.remove('mode-hidden');renderSalaryTable();
 }
 
+function editSalaryRecord(key){
+ const parts=String(key||'').split('|'),month=parts.shift()||todayISO().slice(0,7),employee=parts.join('|');
+ $('salaryMonth').value=month;
+ const select=$('salaryEmployee');
+ if(select&&[...select.options].some(option=>option.value===employee))select.value=employee;
+ loadSalaryEntry();
+ $('salaryResult').classList.add('mode-hidden');
+ $('salaryBase')?.focus();
+}
+function deleteSalaryRecord(key){
+ if(!confirm('確定刪除這筆薪資試算？'))return;
+ const store=salaryStore();delete store[key];localStorage.setItem('manpowerV1Salary',JSON.stringify(store));
+ if(key===salaryKey())$('salaryResult').classList.add('mode-hidden');
+ renderSalaryTable();showToast('薪資試算已刪除');
+}
+function renderSalaryTable(){
+ const wrap=$('salaryTable');if(!wrap)return;
+ const month=$('salaryMonth')?.value||todayISO().slice(0,7),rows=Object.entries(salaryStore()).filter(([key])=>key.startsWith(`${month}|`));
+ if(!rows.length){wrap.innerHTML='<div class="empty">本月尚未計算薪資</div>';return;}
+ wrap.innerHTML=`<table class="salary-table"><thead><tr><th>員工</th><th>出勤</th><th>加班</th><th>實領試算</th><th>操作</th></tr></thead><tbody>${rows.map(([key,r])=>{const name=key.slice(month.length+1);return `<tr><td>${esc(name)}</td><td>${Number(r.presentDays)||0} 天</td><td>${((Number(r.nightHours)||0)+(Number(r.saturday3Hours)||0)+(Number(r.saturday5Hours)||0)).toFixed(1)} 小時</td><td><b>${money(r.net)} 元</b></td><td><div class="salary-actions"><button type="button" class="secondary" data-salary-edit="${esc(key)}">編輯</button><button type="button" class="danger" data-salary-delete="${esc(key)}">刪除</button></div></td></tr>`}).join('')}</tbody></table>`;
+}
+
 function updateResultText(){
  if(!lastResult)return;
  if(Number.isFinite(lastResult.missingMorning)&&Number.isFinite(lastResult.missingAfternoon)){
@@ -1684,6 +1706,7 @@ $('salaryBase').onchange=()=>{const employee=$('salaryEmployee')?.value;if(!empl
 $('salaryWorkDays').oninput=updateSalaryAttendance;
 $('calculateSalary').onclick=calculateSalary;
 $('salaryLockForm').onsubmit=unlockSalary;
+$('salaryTable').onclick=e=>{const edit=e.target.closest('[data-salary-edit]'),remove=e.target.closest('[data-salary-delete]');if(edit)editSalaryRecord(edit.dataset.salaryEdit);if(remove)deleteSalaryRecord(remove.dataset.salaryDelete)};
 $('clearSalaryRecords').onclick=()=>{if(!confirm('確定清除本機所有薪資試算？'))return;localStorage.removeItem('manpowerV1Salary');renderSalaryTable();$('salaryResult').classList.add('mode-hidden');showToast('薪資試算已清除');};
 $('queryDate').value=todayISO();
 applyLanguage();
