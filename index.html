@@ -709,7 +709,8 @@ function renderOvertimeList(){
  const list=$('overtimeEmployeeList');if(!list)return;
  const temp=loadTempAbsence(),range=activeLeaveStatus();
  const categoryClass=category=>category==='1F'?'category-1f':category==='2F'?'category-2f':category==='烤漆'?'category-paint':category==='印刷'?'category-print':category==='辦公室'?'category-office':'category-wash';
- const groups=['1F','2F','烤漆','洗料'].map(category=>{
+ const categories=calcMode==='assembly'?['1F','2F','烤漆','洗料','印刷','辦公室']:['1F','2F','烤漆','洗料'];
+ const groups=categories.map(category=>{
    const people=sortedEmployees().filter(x=>x.category===category);if(!people.length)return '';
    const title=category==='烤漆'?'烤漆／噴漆':category;
    return `<section class="employee-section ${categoryClass(category)}"><h3 class="employee-section-title">${title}</h3><div class="employee-grid">${people.map(({name})=>{const rangeType=range.get(name)||'';const unavailable=rangeType==='pm'||rangeType==='full'||temp[name]==='pm'||temp[name]==='full';return `<label class="emp ${unavailable?'absent':''}"><span class="emp-name">${esc(name)}${unavailable?'（請假）':''}</span><input type="checkbox" data-overtime-name="${esc(name)}" ${unavailable?'disabled':''}></label>`}).join('')}</div></section>`;
@@ -722,9 +723,10 @@ function renderOvertimeSelectedSummary(){
  const temp=loadTempAbsence(),range=activeLeaveStatus();
  const selected=new Set([...document.querySelectorAll('[data-overtime-name]:checked')].map(input=>input.dataset.overtimeName));
  const all=calcMode==='all';
- const active=sortedEmployees().filter(({name,category})=>['1F','2F','烤漆','洗料'].includes(category)&&(()=>{const rangeType=range.get(name)||'';return rangeType!=='pm'&&rangeType!=='full'&&temp[name]!=='pm'&&temp[name]!=='full'&&(all?!selected.has(name):selected.has(name))})());
+ const categories=all?['1F','2F','烤漆','洗料']:['1F','2F','烤漆','洗料','印刷','辦公室'];
+ const active=sortedEmployees().filter(({name,category})=>categories.includes(category)&&(()=>{const rangeType=range.get(name)||'';return rangeType!=='pm'&&rangeType!=='full'&&temp[name]!=='pm'&&temp[name]!=='full'&&(all?!selected.has(name):selected.has(name))})());
  const product=$('product')?.value.trim()||'未選擇產品';
- const rows=['1F','2F','烤漆','洗料'].map(group=>{const names=active.filter(item=>item.category===group).map(item=>item.name);const title=group==='烤漆'?'烤漆／噴漆':group;return `<div class="selected-summary-row"><strong>${title} ${names.length} 人</strong>${names.length?names.map(esc).join('、'):'—'}</div>`}).join('');
+ const rows=all?['1F','2F','烤漆','洗料'].map(group=>{const names=active.filter(item=>item.category===group).map(item=>item.name);const title=group==='烤漆'?'烤漆／噴漆':group;return `<div class="selected-summary-row"><strong>${title} ${names.length} 人</strong>${names.length?names.map(esc).join('、'):'—'}</div>`}).join(''):`<div class="selected-summary-row"><strong>全部員工 ${active.length} 人</strong>${active.length?active.map(item=>esc(item.name)).join('、'):'—'}</div>`;
  box.innerHTML=`<h3>本次加班人員（可截圖傳 LINE）｜共 ${active.length} 人</h3><div class="selected-summary-meta">${selectedDate()}｜${esc(product)}</div>${rows}`;
 }
 function renderProductSuggestions(show=false){
@@ -1250,8 +1252,8 @@ function setCalcMode(mode){
  $('result').classList.remove('show');$('overtimeResult').classList.remove('show');
  if(normal){$('calcModeHint').textContent='目前是一般人力計算：保留原本的請假與人力試算。';return;}
  const all=mode==='all';
- $('calcModeHint').textContent=all?'全體加班：勾選今晚不加班的人，其他人視為加班；產品名稱會自動帶入組裝需求人數。':'組裝加班：選擇產品名稱後，自動帶出組裝需求人數；勾選今晚要加班的人來計算還差幾人。';
- $('overtimeHint').textContent=all?'區間請假、全天請假與下午請假會自動扣除。烤漆／噴漆人員也會列入加班總人數。':'區間請假、全天請假與下午請假會自動扣除。烤漆／噴漆人員也會列入加班總人數。';
+ $('calcModeHint').textContent=all?'全體加班：勾選今晚不加班的人，其他人視為加班；產品名稱會自動帶入組裝需求人數。':'組裝加班：不分單位，勾選今晚要加班的人；系統只依實際勾選人數計算。';
+ $('overtimeHint').textContent=all?'區間請假、全天請假與下午請假會自動扣除。烤漆／噴漆人員也會列入加班總人數。':'區間請假、全天請假與下午請假會自動扣除；印刷、辦公室、烤漆等所有員工都會列入名單。';
  $('overtimePeopleLabel').textContent=all?'今晚不加班的人（可複選）':'今晚要加班的人（可複選）';
  $('calculateOvertime').textContent=all?'計算全體加班人數':'計算組裝加班人力';
  $('overtimeManualLabel').textContent=all?'勾選不加班':'勾選加班';
@@ -1325,7 +1327,7 @@ function calcOvertime(){
  const all=calcMode==='all';
  const temp=loadTempAbsence();
  const range=activeLeaveStatus();
- const groups=['1F','2F','烤漆','洗料'];
+ const groups=all?['1F','2F','烤漆','洗料']:['1F','2F','烤漆','洗料','印刷','辦公室'];
  const staff=(data.employees||[]).filter(name=>groups.includes(employeeCategory(name)));
  const selected=new Set([...document.querySelectorAll('[data-overtime-name]:checked')].map(input=>input.dataset.overtimeName));
  const leavePeople=staff.filter(name=>{
@@ -1346,9 +1348,9 @@ function calcOvertime(){
  const two=availableFor('2F');
  const paint=availableFor('烤漆');
  const assembly=one+two;
- const total=assembly+paint;
+ const total=all?assembly:overtimePeople.length;
  const need=Number(p.base)||0;
- const countedPeople=all?assembly:total;
+ const countedPeople=all?assembly:overtimePeople.length;
  const missing=Math.max(0,need-countedPeople);
  saveOvertimeLog(selectedDate(),calcMode,overtimePeople,p.name,{
   allEmployees:data.employees,
@@ -1366,10 +1368,11 @@ function calcOvertime(){
  $('overtimePaint').textContent=paint;
  $('overtimeAuto').textContent=leavePeople.length;
  $('overtimeManual').textContent=selected.size;
+ $('overtimeNeedLabel').textContent=all?'所需組裝人數':'產品所需人數（依勾選總人數）';
  $('overtimeMissingBig').textContent=`${missing} 人`;
  $('overtimeMissingBig').style.color=missing?'var(--bad)':'var(--ok)';
  $('overtimeResultTitle').textContent=all?'晚上還需要學生':'組裝加班還需要人';
- $('overtimeStatusText').textContent=missing?(all?`還缺 ${missing} 人，需要安排學生。`:`${p.name} 需要 ${need} 人，目前 1F/2F 有 ${assembly} 人、烤漆有 ${paint} 人，還缺 ${missing} 人。`):(all?'目前人力已足夠。':`${p.name} 目前人力已足夠。`);
+ $('overtimeStatusText').textContent=missing?(all?`還缺 ${missing} 人，需要安排學生。`:`${p.name} 需要 ${need} 人，目前已勾選 ${overtimePeople.length} 人（不分單位），還缺 ${missing} 人。`):(all?'目前人力已足夠。':`${p.name} 目前已勾選 ${overtimePeople.length} 人，人力足夠。`);
  $('overtimeStatusText').style.color=missing?'var(--bad)':'var(--ok)';
  let summary=$('overtimeRecordSummary');
  if(!summary){summary=document.createElement('div');summary.id='overtimeRecordSummary';summary.className='hint';$('overtimeResult').appendChild(summary);}
