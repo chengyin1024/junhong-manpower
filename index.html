@@ -347,6 +347,13 @@
   </form>
 </div>
 <div id="toast" class="toast">儲存成功</div>
+<div id="overtimeSuccessModal" class="product-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="overtimeSuccessTitle">
+  <div class="product-modal">
+    <h2 id="overtimeSuccessTitle">已安排</h2>
+    <div id="overtimeSuccessMessage" class="notice">已成功安排加班。</div>
+    <div class="product-modal-actions"><div class="product-modal-right"><button id="confirmOvertimeSuccess" class="primary" type="button" style="margin-top:0">確認</button></div></div>
+  </div>
+</div>
 <script>
 const defaults={
  products:[
@@ -1385,6 +1392,14 @@ function salaryAutoNightHours(employee,month){
  return days.size*0.5;
 }
 
+function openOvertimeSuccess(count,mode){
+ const modal=$('overtimeSuccessModal');
+ if(!modal)return;
+ $('overtimeSuccessTitle').textContent=mode==='all'?'全體加班已安排':'組裝加班已安排';
+ $('overtimeSuccessMessage').textContent=`已成功安排 ${count} 人加班。`;
+ modal.classList.add('show');
+}
+
 /* A calculation now records every eligible employee, not only the selected
    overtime group.  In all-mode checked people mean no overtime; in
    assembly-mode checked people mean overtime. */
@@ -1449,6 +1464,7 @@ function calcOvertime(){
  $('overtimeResult').classList.add('show');
  $('overtimeResult').scrollIntoView({behavior:'smooth',block:'nearest'});
  showToast(calcMode==='all'?'\u5168\u9ad4\u52a0\u73ed\u5df2\u6210\u529f\u5b89\u6392':'\u7d44\u88dd\u52a0\u73ed\u5df2\u6210\u529f\u5b89\u6392\uff0c\u5df2\u5217\u5165\u85aa\u8cc7\u8a08\u7b97');
+ openOvertimeSuccess(overtimePeople.length,calcMode);
 }
 
 function calcNightOvertime(){
@@ -1934,6 +1950,8 @@ $('overtimeRecordMonth').value=todayISO().slice(0,7);
 $('overtimeRecordMonth').onchange=()=>renderRecords();
 $('refreshOvertimeRecords').onclick=()=>renderRecords();
 $('recordWrap').onclick=e=>{const edit=e.target.closest('[data-edit-overtime]'),remove=e.target.closest('[data-delete-overtime]');if(edit)editOvertimeRecord(edit.dataset.editOvertime);if(remove)deleteOvertimeRecord(remove.dataset.deleteOvertime)};
+$('confirmOvertimeSuccess').onclick=()=>$('overtimeSuccessModal').classList.remove('show');
+$('overtimeSuccessModal').onclick=e=>{if(e.target===$('overtimeSuccessModal'))$('overtimeSuccessModal').classList.remove('show')};
 $('salaryEmployee').onchange=loadSalaryEntry;
 $('salaryMonth').onchange=()=>renderSalaryEmployees();
 $('salaryBase').onchange=()=>{const employee=$('salaryEmployee')?.value;if(!employee)return;const settings=salaryBaseStore();settings[employee]=Math.max(0,Number($('salaryBase').value)||0);localStorage.setItem('manpowerV1SalaryBase',JSON.stringify(settings));scheduleCloudUpload();showToast('月薪設定已儲存')};
