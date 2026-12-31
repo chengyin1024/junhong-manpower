@@ -208,7 +208,7 @@
         <label id="overtimePeopleLabel">今晚不加班的人（可複選）</label>
         <div id="overtimeEmployeeList" class="employee-sections" style="margin-top:10px"></div>
         <div id="overtimeSelectedSummary" class="selected-summary"></div>
-        <button id="calculateOvertime" class="primary" type="button">計算全體加班人數</button>
+        <button id="calculateOvertime" class="primary" type="button">安排全體加班</button>
       </div>
       <div id="overtimeResult" class="card result">
         <h2 id="overtimeResultTitle">晚上還需要學生</h2>
@@ -1255,7 +1255,7 @@ function setCalcMode(mode){
  $('calcModeHint').textContent=all?'全體加班：勾選今晚不加班的人，其他人視為加班；產品名稱會自動帶入組裝需求人數。':'組裝加班：不分單位，勾選今晚要加班的人；系統只依實際勾選人數計算。';
  $('overtimeHint').textContent=all?'區間請假、全天請假與下午請假會自動扣除。烤漆／噴漆人員也會列入加班總人數。':'區間請假、全天請假與下午請假會自動扣除；印刷、辦公室、烤漆等所有員工都會列入名單。';
  $('overtimePeopleLabel').textContent=all?'今晚不加班的人（可複選）':'今晚要加班的人（可複選）';
- $('calculateOvertime').textContent=all?'計算全體加班人數':'計算組裝加班人力';
+ $('calculateOvertime').textContent=all?'安排全體加班':'安排組裝加班';
  $('overtimeManualLabel').textContent=all?'勾選不加班':'勾選加班';
  renderOvertimeList();
  updateAssemblyNeedPreview();
@@ -1278,7 +1278,7 @@ function calcOvertime(){
  saveOvertimeLog(selectedDate(),calcMode,overtimePeople,p.name);
  $('overtimeNeed').textContent=need;$('overtimeOne').textContent=one;$('overtimeTwo').textContent=two;$('overtimePaint').textContent=paint;$('overtimeAuto').textContent=automatic.size;$('overtimeManual').textContent=[...selected].filter(name=>!automatic.has(name)).length;
  $('overtimeNeedLabel').textContent=all?'所需組裝人數':'產品所需人數（含烤漆）';
- $('overtimeResultTitle').textContent=all?'晚上還需要學生':'組裝加班還需要人';
+ $('overtimeResultTitle').textContent=all?'晚上還需要學生':'組裝加班安排結果';
  $('overtimeMissingBig').textContent=`${missing} 人`;$('overtimeMissingBig').style.color=missing?'var(--bad)':'var(--ok)';
  $('overtimeStatusText').textContent=all?(missing?`晚上還需要 ${missing} 位學生`:'晚上人力足夠，不需要學生'):(missing?`${p.name} 需要 ${need} 位人力，目前勾選 ${total} 位（含烤漆／噴漆），還差 ${missing} 人。`:`${p.name} 人力足夠；已勾選 ${assembly} 位組裝、${paint} 位烤漆／噴漆，共 ${total} 位加班。`);
  $('overtimeStatusText').style.color=missing?'var(--bad)':'var(--ok)';
@@ -1376,7 +1376,7 @@ function calcOvertime(){
  $('overtimeStatusText').style.color=missing?'var(--bad)':'var(--ok)';
  let summary=$('overtimeRecordSummary');
  if(!summary){summary=document.createElement('div');summary.id='overtimeRecordSummary';summary.className='hint';$('overtimeResult').appendChild(summary);}
- summary.textContent=`已記錄：加班 ${overtimePeople.length} 人｜未加班 ${noOvertimePeople.length} 人｜請假 ${leavePeople.length} 人｜排除 ${excludedPeople.length} 人`;
+ summary.textContent=`已安排：加班 ${overtimePeople.length} 人｜未加班 ${noOvertimePeople.length} 人｜請假 ${leavePeople.length} 人｜排除 ${excludedPeople.length} 人；本筆紀錄會列入薪資計算`;
  $('overtimeResult').classList.add('show');
  $('overtimeResult').scrollIntoView({behavior:'smooth',block:'nearest'});
 }
