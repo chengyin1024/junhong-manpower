@@ -1438,9 +1438,9 @@ function calcOvertime(){
  $('overtimeAuto').textContent=leavePeople.length;
  $('overtimeManual').textContent=selected.size;
  $('overtimeNeedLabel').textContent=all?'所需組裝人數':'產品所需人數（依勾選總人數）';
- $('overtimeMissingBig').textContent=`${missing} 人`;
- $('overtimeMissingBig').style.color=missing?'var(--bad)':'var(--ok)';
- $('overtimeResultTitle').textContent=all?'晚上還需要學生':'組裝加班還需要人';
+ $('overtimeMissingBig').textContent=`${all?missing:overtimePeople.length} 人`;
+ $('overtimeMissingBig').style.color=all&&missing?'var(--bad)':'var(--ok)';
+ $('overtimeResultTitle').textContent=all?'晚上還需要學生':'組裝加班人數';
  $('overtimeStatusText').textContent=missing?(all?`還缺 ${missing} 人，需要安排學生。`:`${p.name} 需要 ${need} 人，目前已勾選 ${overtimePeople.length} 人（不分單位），還缺 ${missing} 人。`):(all?'目前人力已足夠。':`${p.name} 目前已勾選 ${overtimePeople.length} 人，人力足夠。`);
  $('overtimeStatusText').style.color=missing?'var(--bad)':'var(--ok)';
  let summary=$('overtimeRecordSummary');
