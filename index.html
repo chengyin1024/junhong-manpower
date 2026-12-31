@@ -1377,7 +1377,7 @@ function salaryAutoNightHours(employee,month){
    assembly-mode checked people mean overtime. */
 function calcOvertime(){
  const productName=$('product').value.trim();
- const p=data.products.find(item=>item.name===productName);
+ const p=data.products.find(item=>item.name===productName)||{name:'未選擇產品',base:0};
  if(!p){alert('請先從搜尋結果選擇產品');return;}
  const all=calcMode==='all';
  const temp=loadTempAbsence();
@@ -1418,6 +1418,7 @@ function calcOvertime(){
   counts:{one,two,paint,assembly,total,missing,selected:selected.size}
  });
  $('overtimeNeed').textContent=need;
+ if(!productName)$('overtimeNeed').textContent='—';
  $('overtimeOne').textContent=one;
  $('overtimeTwo').textContent=two;
  $('overtimePaint').textContent=paint;
