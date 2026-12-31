@@ -835,18 +835,27 @@ function salaryMonthDates(month){
  for(let day=1;day<=days;day++)dates.push(`${year}-${String(monthNumber).padStart(2,'0')}-${String(day).padStart(2,'0')}`);
  return dates;
 }
+// 行政院人事行政總處政府辦公日曆表的紅字平日（週六、日另由程式排除）。
+// 2026、2027 年資料已依官方行事曆載入；下一年度日曆公告後再補入即可。
+const TW_NATIONAL_HOLIDAYS=new Set([
+ '2026-01-01','2026-02-16','2026-02-17','2026-02-18','2026-02-19','2026-02-20','2026-02-27',
+ '2026-04-03','2026-04-06','2026-05-01','2026-06-19','2026-09-25','2026-09-28','2026-10-09','2026-10-26','2026-12-25',
+ '2027-01-01','2027-02-04','2027-02-05','2027-02-08','2027-02-09','2027-02-10','2027-02-11','2027-02-12',
+ '2027-04-05','2027-04-06','2027-06-09','2027-09-15','2027-09-28','2027-10-25','2027-12-24','2027-12-31'
+]);
+function isNationalHoliday(date){return TW_NATIONAL_HOLIDAYS.has(date)}
 function salaryPayDateForMonth(month){
  const [year,monthNumber]=String(month||'').split('-').map(Number);
  if(!year||!monthNumber)return '';
  const payDate=new Date(year,monthNumber,5);
- while(payDate.getDay()===0||payDate.getDay()===6)payDate.setDate(payDate.getDate()-1);
+ while(payDate.getDay()===0||payDate.getDay()===6||isNationalHoliday(`${payDate.getFullYear()}-${String(payDate.getMonth()+1).padStart(2,'0')}-${String(payDate.getDate()).padStart(2,'0')}`))payDate.setDate(payDate.getDate()-1);
  return `${payDate.getFullYear()}-${String(payDate.getMonth()+1).padStart(2,'0')}-${String(payDate.getDate()).padStart(2,'0')}`;
 }
 function salaryLeaveDays(employee,month){
  let total=0;
  salaryMonthDates(month).forEach(date=>{
   const day=new Date(`${date}T00:00:00`).getDay();
-  if(day===0||day===6)return;
+  if(day===0||day===6||isNationalHoliday(date))return;
   const rangeType=activeLeaveStatus(date).get(employee)||'';
   const tempType=loadTempAbsence(date)[employee]||'';
   const type=mergeLeaveType(rangeType,tempType);
@@ -910,7 +919,7 @@ function salaryBaseStore(){
  try{return JSON.parse(localStorage.getItem('manpowerV1SalaryBase')||'{}')||{}}catch{return {}}
 }
 function salaryAutoWorkDays(month){
- return salaryMonthDates(month).filter(date=>{const day=new Date(`${date}T00:00:00`).getDay();return day>=1&&day<=5}).length;
+ return salaryMonthDates(month).filter(date=>{const day=new Date(`${date}T00:00:00`).getDay();return day>=1&&day<=5&&!isNationalHoliday(date)}).length;
 }
 function salaryAutoSaturdayHoursFromRows(rows,employee){
  let three=0,five=0;
