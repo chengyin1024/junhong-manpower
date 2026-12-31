@@ -898,8 +898,9 @@ function calculateSalary(){
  const base=Number($('salaryBase').value)||0,workDays=Math.max(1,Number($('salaryWorkDays').value)||26),presentDays=salaryAutoPresentDays(employee,month,workDays),saturday3Hours=Math.max(0,Number($('salarySaturday3Hours').value)||0),saturday5Hours=Math.max(0,Number($('salarySaturday5Hours').value)||0),nightRate=Math.max(0,Number($('salaryNightRate').value)||0),saturdayRate=Math.max(0,Number($('salarySaturdayRate').value)||0),allowance=Math.max(0,Number($('salaryAllowance').value)||0),deduction=Math.max(0,Number($('salaryDeduction').value)||0);
  $('salaryPresentDays').value=presentDays;
  const daily=base/workDays,hourly=base/240,regular=daily*presentDays,nightPay=hourly*nightHours*nightRate,saturdayPay=hourly*(saturday3Hours+saturday5Hours)*saturdayRate,gross=regular+nightPay+saturdayPay+allowance,net=Math.max(0,gross-deduction);
- const entry={base,workDays,presentDays,nightHours,saturday3Hours,saturday5Hours,nightRate,saturdayRate,allowance,deduction,regular,nightPay,saturdayPay,gross,net};
+ const entry={base,workDays,presentDays,nightHours,saturday3Hours,saturday5Hours,nightRate,saturdayRate,allowance,deduction,regular,nightPay,saturdayPay,gross,net,updatedAt:new Date().toISOString()};
  const store=salaryStore();store[salaryKey()]=entry;localStorage.setItem('manpowerV1Salary',JSON.stringify(store));
+ scheduleCloudUpload();
  $('salaryResult').innerHTML=`<div class="hint">${esc(employee)}｜${esc($('salaryMonth').value)}</div><div class="salary-total">${money(net)} 元</div><div class="salary-result-row"><span>按出勤比例薪資</span><b>${money(regular)} 元</b></div><div class="salary-result-row"><span>晚上加班</span><b>${money(nightPay)} 元</b></div><div class="salary-result-row"><span>星期六加班</span><b>${money(saturdayPay)} 元</b></div><div class="salary-result-row"><span>津貼／獎金</span><b>${money(allowance)} 元</b></div><div class="salary-result-row"><span>扣款</span><b>−${money(deduction)} 元</b></div>`;
  $('salaryResult').classList.remove('mode-hidden');renderSalaryTable();
 }
@@ -1004,9 +1005,13 @@ function editSalaryRecord(key){
  $('salaryResult').classList.add('mode-hidden');
  $('salaryBase')?.focus();
 }
+async function deleteSalaryCloudRecord(key){
+ if(!cloudReady||!cloudClient)return;
+ try{await cloudClient.from('manpower_salary_records').delete().eq('record_key',key)}catch{}
+}
 function deleteSalaryRecord(key){
  if(!confirm('確定刪除這筆薪資試算？'))return;
- const store=salaryStore();delete store[key];localStorage.setItem('manpowerV1Salary',JSON.stringify(store));
+ const store=salaryStore();delete store[key];localStorage.setItem('manpowerV1Salary',JSON.stringify(store));deleteSalaryCloudRecord(key);scheduleCloudUpload();
  if(key===salaryKey())$('salaryResult').classList.add('mode-hidden');
  renderSalaryTable();showToast('薪資試算已刪除');
 }
@@ -1398,7 +1403,8 @@ const BUILTIN_SUPABASE_URL='https://wzhtuulpnbkgbruhzmuo.supabase.co';
 const BUILTIN_SUPABASE_KEY='sb_publishable_ZG06eALOJ44uC6fNdXWHog_a3dBfzU-';
 const CLOUD_TABLES=[
  'manpower_settings','manpower_products','manpower_employees',
- 'manpower_leave_records','manpower_temp_absences','manpower_daily_records'
+ 'manpower_leave_records','manpower_temp_absences','manpower_daily_records',
+ 'manpower_salary_records','manpower_salary_bases'
 ];
 function cloudConfig(){return {url:BUILTIN_SUPABASE_URL,key:BUILTIN_SUPABASE_KEY}}
 function setCloudStatus(text,state=''){
@@ -1442,6 +1448,8 @@ async function fetchCloudTable(table){
  else if(table==='manpower_employees')response=await cloudClient.from(table).select('*',{count:'exact'}).order('sort_order');
  else if(table==='manpower_leave_records')response=await cloudClient.from(table).select('*',{count:'exact'}).order('created_at');
  else if(table==='manpower_temp_absences')response=await cloudClient.from(table).select('*',{count:'exact'}).order('absence_date');
+ else if(table==='manpower_salary_records')response=await cloudClient.from(table).select('*',{count:'exact'}).order('salary_month').order('employee_name');
+ else if(table==='manpower_salary_bases')response=await cloudClient.from(table).select('*',{count:'exact'}).order('employee_name');
  else response=await cloudClient.from(table).select('*',{count:'exact'}).order('created_at',{ascending:false}).limit(365);
  if(response.error)throw response.error;
  const rows=table==='manpower_settings'?(response.data?[response.data]:[]):(response.data||[]);
@@ -1485,12 +1493,29 @@ function applyCloudTable(table,rows){
   localStorage.setItem('manpowerV1NightNoOvertimeByDate',JSON.stringify(nightByDate));
   return;
  }
+ if(table==='manpower_salary_records'){
+  const current=salaryStore(),incoming={};
+  rows.forEach(row=>{
+   const key=String(row.record_key||`${row.salary_month}|${row.employee_name}`);
+   incoming[key]={base:Number(row.base)||0,workDays:Number(row.work_days)||0,presentDays:Number(row.present_days)||0,nightHours:Number(row.night_hours)||0,saturday3Hours:Number(row.saturday3_hours)||0,saturday5Hours:Number(row.saturday5_hours)||0,nightRate:Number(row.night_rate)||0,saturdayRate:Number(row.saturday_rate)||0,allowance:Number(row.allowance)||0,deduction:Number(row.deduction)||0,regular:Number(row.regular)||0,nightPay:Number(row.night_pay)||0,saturdayPay:Number(row.saturday_pay)||0,gross:Number(row.gross)||0,net:Number(row.net)||0,updatedAt:row.updated_at||''};
+  });
+  const merged=Object.keys(incoming).length?{...current,...incoming}:current;
+  localStorage.setItem('manpowerV1Salary',JSON.stringify(merged));
+  return;
+ }
+ if(table==='manpower_salary_bases'){
+  const current=salaryBaseStore(),incoming={};
+  rows.forEach(row=>{if(row.employee_name)incoming[row.employee_name]=Number(row.base_salary)||0});
+  localStorage.setItem('manpowerV1SalaryBase',JSON.stringify(Object.keys(incoming).length?{...current,...incoming}:current));
+  return;
+ }
  localStorage.setItem('manpowerV1Records',JSON.stringify(rows.map(x=>normalizeRecord(x))));
 }
 function renderCloudTables(tables){
  migrateStoredData();
  applyLanguage();
  renderCalc();renderSettings();renderRecords();
+ if(tables?.some(table=>table==='manpower_salary_records'||table==='manpower_salary_bases')&&salaryUnlocked){renderSalaryEmployees();renderSalaryTable();}
 }
 async function refreshCloudTable(table){
  if(!cloudReady||!cloudClient||applyingRemote||manualDirty||document.visibilityState!=='visible'||isEditorModalOpen()){
@@ -1516,8 +1541,15 @@ async function replaceTable(table,rows){
  else if(table==='manpower_leave_records')q=q.neq('employee_name','');
  else if(table==='manpower_temp_absences')q=q.neq('employee_name','');
  else if(table==='manpower_daily_records')q=q.gte('need',0);
+ else if(table==='manpower_salary_records')q=q.neq('record_key','');
+ else if(table==='manpower_salary_bases')q=q.neq('employee_name','');
  const {error:deleteError}=await q;if(deleteError)throw deleteError;
  if(rows.length){const {error}=await cloudClient.from(table).insert(rows);if(error)throw error;}
+}
+async function upsertTableRows(table,rows,conflict){
+ if(!rows.length)return;
+ const {error}=await cloudClient.from(table).upsert(rows,{onConflict:conflict});
+ if(error)throw error;
 }
 async function uploadCloud(silent=false){
  if(!cloudReady||applyingRemote)return;
@@ -1541,6 +1573,11 @@ async function uploadCloud(silent=false){
   const records=(JSON.parse(localStorage.getItem('manpowerV1Records')||'[]')).map(r=>{
    r=normalizeRecord(r);return {record_date:r.date,product:r.product,need:r.need,formal_total:r.formalTotal,absent:r.absent,formal_present:r.formalPresent,total_present:r.totalPresent,missing:r.missing,wash:r.wash,jubao:r.jubao,screw:r.screw};
   });
+  const salaryRecords=Object.entries(salaryStore()).map(([recordKey,r])=>{
+   const split=String(recordKey).split('|'),salaryMonth=split.shift()||todayISO().slice(0,7),employeeName=split.join('|');
+   return {record_key:recordKey,salary_month:salaryMonth,employee_name:employeeName,base_salary:Number(r.base)||0,work_days:Number(r.workDays)||0,present_days:Number(r.presentDays)||0,night_hours:Number(r.nightHours)||0,saturday3_hours:Number(r.saturday3Hours)||0,saturday5_hours:Number(r.saturday5Hours)||0,night_rate:Number(r.nightRate)||0,saturday_rate:Number(r.saturdayRate)||0,allowance:Number(r.allowance)||0,deduction:Number(r.deduction)||0,regular:Number(r.regular)||0,night_pay:Number(r.nightPay)||0,saturday_pay:Number(r.saturdayPay)||0,gross:Number(r.gross)||0,net:Number(r.net)||0,updated_at:r.updatedAt||now};
+  });
+  const salaryBases=Object.entries(salaryBaseStore()).map(([employeeName,baseSalary])=>({employee_name:employeeName,base_salary:Number(baseSalary)||0,updated_at:now}));
   applyingRemote=true;
   try{
    await replaceTable('manpower_settings',settings);
@@ -1549,6 +1586,8 @@ async function uploadCloud(silent=false){
    await replaceTable('manpower_leave_records',leaves);
    await replaceTable('manpower_temp_absences',tempRows);
    await replaceTable('manpower_daily_records',records);
+   await upsertTableRows('manpower_salary_records',salaryRecords,'record_key');
+   await upsertTableRows('manpower_salary_bases',salaryBases,'employee_name');
   } finally {applyingRemote=false;}
   setCloudStatus('雲端同步正常','online');markSynced();if(!silent)showToast('已上傳雲端');return true;
  }catch(err){applyingRemote=false;setCloudStatus('同步失敗：'+err.message,'error');if(!silent)alert('上傳失敗：'+err.message);return false}
@@ -1569,6 +1608,9 @@ async function downloadCloud(silent=false){
    });
    renderCloudTables(CLOUD_TABLES);
   } finally {applyingRemote=false;}
+  const localSalaryCount=Object.keys(salaryStore()).length,localBaseCount=Object.keys(salaryBaseStore()).length;
+  const cloudSalaryCount=byTable.manpower_salary_records.rows.length,cloudBaseCount=byTable.manpower_salary_bases.rows.length;
+  if(localSalaryCount>cloudSalaryCount||localBaseCount>cloudBaseCount)scheduleCloudUpload();
   lastFullCloudSync=Date.now();
   setCloudStatus('雲端同步正常','online');markSynced();if(!silent)showToast('已下載雲端資料');return true;
  }catch(err){applyingRemote=false;setCloudStatus('下載失敗：'+err.message,'error');if(!silent)alert('下載失敗：'+err.message);return false;}
@@ -1808,7 +1850,7 @@ $('saveEmployees').onclick=()=>saveEmployeeDirectory();
 $('salaryMonth').value=todayISO().slice(0,7);
 $('salaryEmployee').onchange=loadSalaryEntry;
 $('salaryMonth').onchange=()=>renderSalaryEmployees();
-$('salaryBase').onchange=()=>{const employee=$('salaryEmployee')?.value;if(!employee)return;const settings=salaryBaseStore();settings[employee]=Math.max(0,Number($('salaryBase').value)||0);localStorage.setItem('manpowerV1SalaryBase',JSON.stringify(settings));showToast('月薪設定已儲存')};
+$('salaryBase').onchange=()=>{const employee=$('salaryEmployee')?.value;if(!employee)return;const settings=salaryBaseStore();settings[employee]=Math.max(0,Number($('salaryBase').value)||0);localStorage.setItem('manpowerV1SalaryBase',JSON.stringify(settings));scheduleCloudUpload();showToast('月薪設定已儲存')};
 $('salaryWorkDays').oninput=updateSalaryAttendance;
 $('calculateSalary').onclick=calculateSalary;
 $('salaryLockForm').onsubmit=unlockSalary;
