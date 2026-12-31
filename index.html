@@ -1250,6 +1250,101 @@ function calcOvertime(){
  $('overtimeResult').classList.add('show');$('overtimeResult').scrollIntoView({behavior:'smooth',block:'nearest'});
 }
 
+/* Keep one complete attendance record for every overtime calculation.
+   The original record only kept the people who worked overtime, which made
+   later salary calculations unable to distinguish no-overtime from leave. */
+function saveOvertimeLog(date,mode,people,product,details={}){
+ const logs=overtimeLogStore().filter(item=>!(item.date===date&&item.mode===mode));
+ const overtimePeople=[...(people||[])];
+ const allEmployees=[...(details.allEmployees||data.employees||[])];
+ logs.push({
+  date,mode,product,
+  people:overtimePeople,
+  overtimePeople,
+  noOvertimePeople:[...(details.noOvertimePeople||[])],
+  leavePeople:[...(details.leavePeople||[])],
+  excludedPeople:[...(details.excludedPeople||[])],
+  allEmployees,
+  statusByEmployee:{...(details.statusByEmployee||{})},
+  need:Number(details.need)||0,
+  counts:{...(details.counts||{})},
+  updatedAt:new Date().toISOString()
+ });
+ localStorage.setItem('manpowerV1OvertimeLogs',JSON.stringify(logs));
+}
+
+function salaryAutoNightHours(employee,month){
+ const days=new Set();
+ overtimeLogStore().forEach(item=>{
+  const people=Array.isArray(item.overtimePeople)?item.overtimePeople:item.people;
+  if(typeof item.date==='string'&&item.date.startsWith(`${month}-`)&&Array.isArray(people)&&people.includes(employee))days.add(item.date);
+ });
+ return days.size*0.5;
+}
+
+/* A calculation now records every eligible employee, not only the selected
+   overtime group.  In all-mode checked people mean no overtime; in
+   assembly-mode checked people mean overtime. */
+function calcOvertime(){
+ const productName=$('product').value.trim();
+ const p=data.products.find(item=>item.name===productName);
+ if(!p){alert('請先從搜尋結果選擇產品');return;}
+ const all=calcMode==='all';
+ const temp=loadTempAbsence();
+ const range=activeLeaveStatus();
+ const groups=['1F','2F','烤漆','洗料'];
+ const staff=(data.employees||[]).filter(name=>groups.includes(employeeCategory(name)));
+ const selected=new Set([...document.querySelectorAll('[data-overtime-name]:checked')].map(input=>input.dataset.overtimeName));
+ const leavePeople=staff.filter(name=>{
+  const type=range.get(name)||'';
+  return type==='pm'||type==='full'||temp[name]==='pm'||temp[name]==='full';
+ });
+ const leaveSet=new Set(leavePeople);
+ const overtimePeople=staff.filter(name=>!leaveSet.has(name)&&(all?!selected.has(name):selected.has(name)));
+ const overtimeSet=new Set(overtimePeople);
+ const noOvertimePeople=staff.filter(name=>!leaveSet.has(name)&&!overtimeSet.has(name));
+ const excludedPeople=(data.employees||[]).filter(name=>!staff.includes(name));
+ const statusByEmployee={};
+ (data.employees||[]).forEach(name=>{
+  statusByEmployee[name]=excludedPeople.includes(name)?'excluded':(leaveSet.has(name)?'leave':(overtimeSet.has(name)?'overtime':'no_overtime'));
+ });
+ const availableFor=group=>overtimePeople.filter(name=>employeeCategory(name)===group).length;
+ const one=availableFor('1F');
+ const two=availableFor('2F');
+ const paint=availableFor('烤漆');
+ const assembly=one+two;
+ const total=assembly+paint;
+ const need=Number(p.base)||0;
+ const countedPeople=all?assembly:total;
+ const missing=Math.max(0,need-countedPeople);
+ saveOvertimeLog(selectedDate(),calcMode,overtimePeople,p.name,{
+  allEmployees:data.employees,
+  overtimePeople,
+  noOvertimePeople,
+  leavePeople,
+  excludedPeople,
+  statusByEmployee,
+  need,
+  counts:{one,two,paint,assembly,total,missing,selected:selected.size}
+ });
+ $('overtimeNeed').textContent=need;
+ $('overtimeOne').textContent=one;
+ $('overtimeTwo').textContent=two;
+ $('overtimePaint').textContent=paint;
+ $('overtimeAuto').textContent=leavePeople.length;
+ $('overtimeManual').textContent=selected.size;
+ $('overtimeMissingBig').textContent=`${missing} 人`;
+ $('overtimeMissingBig').style.color=missing?'var(--bad)':'var(--ok)';
+ $('overtimeResultTitle').textContent=all?'晚上還需要學生':'組裝加班還需要人';
+ $('overtimeStatusText').textContent=missing?(all?`還缺 ${missing} 人，需要安排學生。`:`${p.name} 需要 ${need} 人，目前 1F/2F 有 ${assembly} 人、烤漆有 ${paint} 人，還缺 ${missing} 人。`):(all?'目前人力已足夠。':`${p.name} 目前人力已足夠。`);
+ $('overtimeStatusText').style.color=missing?'var(--bad)':'var(--ok)';
+ let summary=$('overtimeRecordSummary');
+ if(!summary){summary=document.createElement('div');summary.id='overtimeRecordSummary';summary.className='hint';$('overtimeResult').appendChild(summary);}
+ summary.textContent=`已記錄：加班 ${overtimePeople.length} 人｜未加班 ${noOvertimePeople.length} 人｜請假 ${leavePeople.length} 人｜排除 ${excludedPeople.length} 人`;
+ $('overtimeResult').classList.add('show');
+ $('overtimeResult').scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+
 function calcNightOvertime(){
  const p=data.products.find(x=>x.name===$('product').value.trim());if(!p){alert('請從搜尋結果選擇正確產品名稱');return}
  const wash=Number(document.querySelector('input[name=wash]:checked').value);
