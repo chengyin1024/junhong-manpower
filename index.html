@@ -974,14 +974,33 @@ async function calculateSalary(){
  const store=salaryStore();store[salaryKey()]=entry;localStorage.setItem('manpowerV1Salary',JSON.stringify(store));
  $('salaryResult').innerHTML=`<div class="hint">${esc(employee)}｜${esc(month)}</div><div class="salary-total">${money(net)} 元</div><div class="salary-result-row"><span>按出勤比例薪資</span><b>${money(regular)} 元</b></div><div class="salary-result-row"><span>晚上加班</span><b>${money(nightPay)} 元</b></div><div class="salary-result-row"><span>星期六加班</span><b>${money(saturdayPay)} 元</b></div>`;
  $('salaryResult').classList.remove('mode-hidden');renderSalaryTable();
+ renderSalaryEmployees();showToast('本月薪資已設定，已從員工選單移除');
+}
+
+function salaryCompletedEmployees(month){
+ const prefix=`${month}|`,completed=new Set();
+ Object.keys(salaryStore()).forEach(key=>{if(key.startsWith(prefix))completed.add(key.slice(prefix.length));});
+ return completed;
+}
+function renderSalaryEmployees(allowEmployee=''){
+ const select=$('salaryEmployee');if(!select)return;
+ const month=$('salaryMonth')?.value||todayISO().slice(0,7);
+ const current=allowEmployee||select.value||'';
+ const completed=salaryCompletedEmployees(month);
+ const employees=sortedEmployees().filter(item=>!completed.has(item.name)||item.name===allowEmployee);
+ select.innerHTML=employees.length
+  ?employees.map(item=>`<option value="${esc(item.name)}">${esc(item.name)}｜${esc(item.category)}</option>`).join('')
+  :'<option value="" selected>本月已完成所有員工</option>';
+ if(current&&employees.some(item=>item.name===current))select.value=current;
+ else if(employees.length)select.value=employees[0].name;
+ else select.value='';
+ loadSalaryEntry();
 }
 
 function editSalaryRecord(key){
  const parts=String(key||'').split('|'),month=parts.shift()||todayISO().slice(0,7),employee=parts.join('|');
  $('salaryMonth').value=month;
- const select=$('salaryEmployee');
- if(select&&[...select.options].some(option=>option.value===employee))select.value=employee;
- loadSalaryEntry();
+ renderSalaryEmployees(employee);
  $('salaryResult').classList.add('mode-hidden');
  $('salaryBase')?.focus();
 }
@@ -1788,7 +1807,7 @@ $('addEmployee').onclick=openEmployeeModal;
 $('saveEmployees').onclick=()=>saveEmployeeDirectory();
 $('salaryMonth').value=todayISO().slice(0,7);
 $('salaryEmployee').onchange=loadSalaryEntry;
-$('salaryMonth').onchange=loadSalaryEntry;
+$('salaryMonth').onchange=()=>renderSalaryEmployees();
 $('salaryBase').onchange=()=>{const employee=$('salaryEmployee')?.value;if(!employee)return;const settings=salaryBaseStore();settings[employee]=Math.max(0,Number($('salaryBase').value)||0);localStorage.setItem('manpowerV1SalaryBase',JSON.stringify(settings));showToast('月薪設定已儲存')};
 $('salaryWorkDays').oninput=updateSalaryAttendance;
 $('calculateSalary').onclick=calculateSalary;
