@@ -11,7 +11,7 @@
     .app{max-width:760px;margin:auto;padding:14px 14px 90px}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:10px}.top h1{font-size:22px;margin:0}.top-actions{display:flex;align-items:center;gap:7px}.lang-btn{border:1px solid #d1d5db;background:#fff;border-radius:999px;padding:6px 10px;font-size:12px;font-weight:800}.tag{font-size:12px;background:#e5e7eb;padding:5px 9px;border-radius:999px}
     .tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:12px}.tab{border:1px solid var(--line);background:#fff;border-radius:12px;padding:11px 6px;font-weight:700}.tab.active{background:var(--accent);color:#fff}.tab-link{display:block;color:var(--text);text-align:center;text-decoration:none}.calc-mode{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}.calc-mode button{border:1px solid #d1d5db;background:#fff;border-radius:12px;padding:12px 6px;font-weight:800;cursor:pointer}.calc-mode button.active{background:var(--accent);color:#fff;border-color:var(--accent)}.mode-hidden{display:none!important}.selected-summary{margin-top:14px;border:1px solid #bfdbfe;background:#eff6ff;border-radius:13px;padding:12px}.selected-summary h3{margin:0 0 5px;font-size:16px}.selected-summary-meta{font-size:13px;color:#1e3a8a;margin-bottom:8px}.selected-summary-row{padding:7px 0;border-top:1px solid #bfdbfe;font-size:14px;line-height:1.55}.selected-summary-row strong{margin-right:6px}.salary-total{font-size:34px;font-weight:900;text-align:center;color:#166534;margin:8px 0}.salary-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.salary-grid .full{grid-column:1 / -1}.salary-result{background:#f0fdf4;border:1px solid #bbf7d0;border-radius:14px;padding:14px;margin-top:14px}.salary-result-row{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #dcfce7}.salary-result-row:last-child{border-bottom:0}.salary-table{width:100%;border-collapse:collapse;font-size:14px}.salary-table th,.salary-table td{padding:9px 6px;border-bottom:1px solid var(--line);text-align:left}.salary-table th{color:var(--muted);font-size:12px}.salary-table td:last-child,.salary-table th:last-child{text-align:right}
     .salary-lock-card{border:1px solid #bfdbfe;background:#f8fbff}.salary-lock-card .notice{margin-bottom:4px}.salary-lock-error{min-height:20px;margin-top:8px;color:#b91c1c;font-weight:700;font-size:14px}.salary-protected{display:block}
-    .overtime-record-tools{display:flex;gap:8px;align-items:center;margin:10px 0}.overtime-record-tools input{flex:1}.overtime-record{border:1px solid var(--line);border-radius:13px;padding:12px;margin:9px 0;background:#fff}.overtime-record-head{display:flex;justify-content:space-between;gap:8px;align-items:center;font-weight:800}.overtime-record-meta{font-size:13px;color:var(--muted);margin-top:5px}.overtime-record-people{font-size:14px;line-height:1.6;margin-top:7px}.overtime-record-badge{padding:3px 8px;border-radius:999px;background:#eff6ff;color:#1d4ed8;font-size:12px;white-space:nowrap}.overtime-record-badge.saturday{background:#ecfdf5;color:#047857}
+    .overtime-record-tools{display:flex;gap:8px;align-items:center;margin:10px 0}.overtime-record-tools input{flex:1}.overtime-record{border:1px solid var(--line);border-radius:13px;padding:12px;margin:9px 0;background:#fff}.overtime-record-head{display:flex;justify-content:space-between;gap:8px;align-items:center;font-weight:800}.overtime-record-meta{font-size:13px;color:var(--muted);margin-top:5px}.overtime-record-people{font-size:14px;line-height:1.6;margin-top:7px}.overtime-record-badge{padding:3px 8px;border-radius:999px;background:#eff6ff;color:#1d4ed8;font-size:12px;white-space:nowrap}.overtime-record-badge.saturday{background:#ecfdf5;color:#047857}.overtime-record-actions{display:flex;justify-content:flex-end;margin-top:9px}
     .embedded-tool{display:block;width:100%;min-height:900px;border:0;border-radius:16px;background:var(--bg)}
     .panel{display:none}.panel.active{display:block}.card{background:var(--card);border-radius:16px;padding:16px;margin-bottom:12px;box-shadow:0 1px 4px rgba(0,0,0,.05)}
     h2{font-size:17px;margin:0 0 14px}label{display:block;font-weight:700;margin:12px 0 7px}.hint{font-size:13px;color:var(--muted)}
@@ -794,7 +794,7 @@ async function renderRecords(){
  if(!wrap)return;
  const month=$('overtimeRecordMonth')?.value||'';
  const nightRecords=overtimeLogStore().filter(item=>!month||String(item.date||'').startsWith(`${month}-`)).map(item=>({
-  date:item.date||'',kind:'night',label:item.mode==='assembly'?'組裝加班':'全體加班',product:item.product||'未指定產品',people:Array.isArray(item.overtimePeople)?item.overtimePeople:(Array.isArray(item.people)?item.people:[]),status:'已安排'
+  date:item.date||'',kind:'night',mode:item.mode||'assembly',label:item.mode==='assembly'?'組裝加班':'全體加班',product:item.product||'未指定產品',people:Array.isArray(item.overtimePeople)?item.overtimePeople:(Array.isArray(item.people)?item.people:[]),status:'已安排'
  }));
  let saturdayRecords=[];
  if(typeof cloudClient!=='undefined'&&cloudClient){
@@ -811,6 +811,34 @@ async function renderRecords(){
   const finishText=item.kind==='saturday'&&item.status==='已完成'?`｜下班：${Object.entries(item.finishTimes||{}).map(([name,time])=>`${esc(name)} ${time==='15:00'?'下午 3:00':'下午 5:00'}`).join('、')||item.finish||'已完成'}`:'';
   return `<section class="overtime-record"><div class="overtime-record-head"><span>${esc(item.date)}｜${esc(item.label)}</span><span class="overtime-record-badge ${item.kind==='saturday'?'saturday':''}">${esc(item.status)}</span></div><div class="overtime-record-meta">${esc(item.product)}｜共 ${item.people.length} 人${finishText}</div><div class="overtime-record-people">${item.people.length?item.people.map(esc).join('、'):'尚未勾選人員'}</div></section>`;
  }).join('');
+ wrap.querySelectorAll('.overtime-record').forEach((card,index)=>{
+  const item=records[index];
+  if(item?.kind!=='night')return;
+  const key=encodeURIComponent([item.date,item.mode||'assembly',item.product||''].join('|'));
+  card.insertAdjacentHTML('beforeend',`<div class="overtime-record-actions"><button type="button" class="secondary" data-edit-overtime="${key}">編輯</button></div>`);
+ });
+}
+
+function editOvertimeRecord(key){
+ const parts=decodeURIComponent(key||'').split('|');
+ const date=parts.shift()||todayISO();
+ const mode=parts.shift()||'assembly';
+ const product=parts.join('|');
+ const item=overtimeLogStore().find(log=>String(log.date||'')===date&&String(log.mode||'assembly')===mode&&String(log.product||'')===product);
+ if(!item){showToast('\u627e\u4e0d\u5230\u9019\u7b46\u52a0\u73ed\u8a18\u9304');return;}
+ document.querySelectorAll('.tab,.panel').forEach(element=>element.classList.remove('active'));
+ document.querySelector('[data-tab="calc"]')?.classList.add('active');
+ $('calc')?.classList.add('active');
+ $('queryDate').value=date;
+ $('product').value=product;
+ setCalcMode(mode==='all'?'all':'assembly');
+ setTimeout(()=>{
+  const people=new Set(Array.isArray(item.overtimePeople)?item.overtimePeople:(Array.isArray(item.people)?item.people:[]));
+  document.querySelectorAll('[data-overtime-name]').forEach(input=>{input.checked=people.has(input.dataset.overtimeName);});
+  renderOvertimeSelectedSummary();
+  updateAssemblyNeedPreview();
+  showToast('\u5df2\u8f09\u5165\u52a0\u73ed\u8a18\u9304\uff0c\u53ef\u4fee\u6539\u5f8c\u91cd\u65b0\u5b89\u6392');
+ },0);
 }
 
 let salaryUnlocked=false;
@@ -1406,6 +1434,7 @@ function calcOvertime(){
  summary.textContent=`已安排：加班 ${overtimePeople.length} 人｜未加班 ${noOvertimePeople.length} 人｜請假 ${leavePeople.length} 人｜排除 ${excludedPeople.length} 人；本筆紀錄會列入薪資計算`;
  $('overtimeResult').classList.add('show');
  $('overtimeResult').scrollIntoView({behavior:'smooth',block:'nearest'});
+ showToast(calcMode==='all'?'\u5168\u9ad4\u52a0\u73ed\u5df2\u6210\u529f\u5b89\u6392':'\u7d44\u88dd\u52a0\u73ed\u5df2\u6210\u529f\u5b89\u6392\uff0c\u5df2\u5217\u5165\u85aa\u8cc7\u8a08\u7b97');
 }
 
 function calcNightOvertime(){
@@ -1890,6 +1919,7 @@ $('salaryMonth').value=todayISO().slice(0,7);
 $('overtimeRecordMonth').value=todayISO().slice(0,7);
 $('overtimeRecordMonth').onchange=()=>renderRecords();
 $('refreshOvertimeRecords').onclick=()=>renderRecords();
+$('recordWrap').onclick=e=>{const button=e.target.closest('[data-edit-overtime]');if(button)editOvertimeRecord(button.dataset.editOvertime)};
 $('salaryEmployee').onchange=loadSalaryEntry;
 $('salaryMonth').onchange=()=>renderSalaryEmployees();
 $('salaryBase').onchange=()=>{const employee=$('salaryEmployee')?.value;if(!employee)return;const settings=salaryBaseStore();settings[employee]=Math.max(0,Number($('salaryBase').value)||0);localStorage.setItem('manpowerV1SalaryBase',JSON.stringify(settings));scheduleCloudUpload();showToast('月薪設定已儲存')};
